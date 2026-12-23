@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -120,6 +121,12 @@ public class Tensor<T> {
         return fill(value, compute);
     }
 
+    /**
+     * Creates a new identity {@code Tensor}, where elements with equal coordinates in every dimension are 1 and all others are 0
+     *
+     * @param shape the shape index of the resultant tensor, i.e. its maximum index
+     * @return The new tensor
+     */
     public static Tensor<Integer> identity(Index shape) {
         return Tensor.generate(index -> index.isIdentityIndex() ? 1 : 0, shape);
     }
@@ -201,6 +208,16 @@ public class Tensor<T> {
     }
 
     /**
+     * Creates a new builder with which to construct a {@code Tensor} element by element
+     *
+     * @param <T> the type of values contained in the tensor
+     * @return the new builder
+     */
+    public static <T> TensorBuilder<T> builder() {
+        return new TensorBuilder<>();
+    }
+
+    /**
      * Returns the value at a given index
      *
      * @param index the index at which to return the value
@@ -210,6 +227,13 @@ public class Tensor<T> {
         return map.get(index);
     }
 
+    /**
+     * Returns the value at a given index, or a default value if no element is present
+     *
+     * @param defaultValue the value to return if no element is present
+     * @param index        the index at which to return the value
+     * @return the value, or the default value if no element is present
+     */
     public T getOrDefault(T defaultValue, Index index) {
         return map.getOrDefault(index, defaultValue);
     }
@@ -224,6 +248,13 @@ public class Tensor<T> {
         return get(Index.of(coordinates));
     }
 
+    /**
+     * Returns the value at a given set of coordinates, or a default value if no element is present
+     *
+     * @param defaultValue the value to return if no element is present
+     * @param coordinates  the set of coordinates at which to return the value
+     * @return the value, or the default value if no element is present
+     */
     public T getOrDefault(T defaultValue, long... coordinates) {
         return getOrDefault(defaultValue, Index.of(coordinates));
     }
@@ -238,6 +269,13 @@ public class Tensor<T> {
         return get(Index.of(coordinates));
     }
 
+    /**
+     * Returns the value at a given set of coordinates, or a default value if no element is present
+     *
+     * @param defaultValue the value to return if no element is present
+     * @param coordinates  the set of coordinates at which to return the value
+     * @return the value, or the default value if no element is present
+     */
     public T getOrDefault(T defaultValue, int... coordinates) {
         return getOrDefault(defaultValue, Index.of(coordinates));
     }
@@ -254,6 +292,13 @@ public class Tensor<T> {
         map.put(index, element);
     }
 
+    /**
+     * Sets the value at a given index only if no element is already present
+     *
+     * @param element the value of the element to be set
+     * @param index   the index at which to set the value
+     * @throws IllegalArgumentException if the tensor is not empty and the order of the index differs from its order
+     */
     public void setIfAbsent(T element, Index index) {
         if (!isEmpty() && order() != index.order())
             throw new IllegalArgumentException("Index order should be equal to tensor order");
@@ -270,6 +315,13 @@ public class Tensor<T> {
         set(element, Index.of(coordinates));
     }
 
+    /**
+     * Sets the value at a given set of coordinates only if no element is already present
+     *
+     * @param element     the value of the element to be set
+     * @param coordinates the set of coordinates at which to set the value
+     * @throws IllegalArgumentException if the tensor is not empty and the number of coordinates differs from its order
+     */
     public void setIfAbsent(T element, long... coordinates) {
         setIfAbsent(element, Index.of(coordinates));
     }
@@ -284,10 +336,22 @@ public class Tensor<T> {
         set(element, Index.of(coordinates));
     }
 
+    /**
+     * Sets the value at a given set of coordinates only if no element is already present
+     *
+     * @param element     the value of the element to be set
+     * @param coordinates the set of coordinates at which to set the value
+     * @throws IllegalArgumentException if the tensor is not empty and the number of coordinates differs from its order
+     */
     public void setIfAbsent(T element, int... coordinates) {
         setIfAbsent(element, Index.of(coordinates));
     }
 
+    /**
+     * Removes the element at a given index, if present
+     *
+     * @param index the index of the element to remove
+     */
     public void remove(Index index) {
         map.remove(index);
     }
@@ -341,7 +405,6 @@ public class Tensor<T> {
         return result;
     }
 
-
     /**
      * Returns all valid indices contained within the dimensionality of the tensor
      *
@@ -351,6 +414,12 @@ public class Tensor<T> {
         return Index.range(Index.of(dimensions()).compute(coordinate -> Math.max(coordinate - 1, 0)));
     }
 
+    /**
+     * Checks if the tensor has at least one element equal to the given value
+     *
+     * @param value the value to search for
+     * @return true if the value is present, false otherwise
+     */
     public boolean contains(T value) {
         return map.containsValue(value);
     }
@@ -367,6 +436,65 @@ public class Tensor<T> {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Returns only the indices at which an element is present, unlike {@link #indices()} which returns every valid index
+     * within the dimensionality of the tensor
+     * <p>
+     * The returned set is unordered and is a live view of the tensor: later changes to the tensor are reflected in the set, and
+     * removing an index from the set removes the corresponding element from the tensor
+     *
+     * @return the set of populated indices
+     */
+    public Set<Index> sparseIndices() {
+        return map.keySet();
+    }
+
+    /**
+     * Returns every unordered pair of present elements, each as a new tensor containing only those two elements at their
+     * original indices
+     * <p>
+     * A tensor with {@code n} present elements produces {@code n * (n - 1) / 2} rays, so a tensor with fewer than two present
+     * elements produces none. As the pairs are unordered, a ray has no direction
+     *
+     * @return the set of two-element tensors
+     */
+    public Set<Tensor<T>> sparseRays() {
+        List<Map.Entry<Index, T>> entries = map.entrySet().stream().toList();
+
+        return IntStream.range(0, entries.size())
+                .boxed()
+                .flatMap(i -> {
+                    return IntStream.range(i + 1, entries.size())
+                            .mapToObj(j -> Map.ofEntries(entries.get(i), entries.get(j)));
+                }).map(Tensor::new)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Creates a new tensor containing only the elements that match the given predicate. Retained elements keep their original
+     * indices
+     * <p>
+     * The original tensor is not modified
+     *
+     * @param predicate the predicate to test each element with
+     * @return the new filtered tensor
+     */
+    public Tensor<T> filter(Predicate<T> predicate) {
+        Map<Index, T> filteredMap = map.entrySet().stream()
+                .filter(entry -> predicate.test(entry.getValue()))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        return new Tensor<>(filteredMap);
+    }
+
+    /**
+     * Flattens the tensor into a vector containing every element in index order, where the first dimension varies fastest
+     * <p>
+     * All non-present elements within the dimensionality of the tensor are set to the provided default value. The original
+     * tensor is not modified
+     *
+     * @param defaultValue the value to use for non-present elements
+     * @return the flattened vector
+     */
     public Vector<T> flatten(T defaultValue) {
         return Vector.of(backfill(defaultValue).elements());
     }
@@ -463,6 +591,17 @@ public class Tensor<T> {
         return new Tensor<>(map);
     }
 
+    /**
+     * Reduces the tensor along the given dimension, combining all present elements that differ only in that dimension
+     * <p>
+     * Elements are accumulated in ascending index order. The resultant tensor is of order 1 lower than this tensor
+     *
+     * @param identity    the initial value of each reduction
+     * @param accumulator the function which combines the accumulated value with the next element
+     * @param dimension   the dimension to reduce along (zero-based)
+     * @return the reduced tensor
+     * @throws IndexOutOfBoundsException if the dimension is not less than the order of the tensor
+     */
     public Tensor<T> reduce(T identity, BinaryOperator<T> accumulator, int dimension) {
         if (dimension > order() - 1) {
             throw new IndexOutOfBoundsException("Specified dimension greater than order of tensor");
@@ -480,6 +619,20 @@ public class Tensor<T> {
         return new Tensor<>(reduced);
     }
 
+    /**
+     * Reduces the tensor along the given dimension into a new element type, combining all present elements that differ only in
+     * that dimension
+     * <p>
+     * Elements are accumulated in ascending index order. The resultant tensor is of order 1 lower than this tensor
+     *
+     * @param identity    the initial value of each reduction
+     * @param accumulator the function which combines the accumulated value with the next element
+     * @param combiner    the function which combines two accumulated values, which must be compatible with the accumulator
+     * @param dimension   the dimension to reduce along (zero-based)
+     * @param <S>         the parameter type of the new tensor
+     * @return the reduced tensor
+     * @throws IndexOutOfBoundsException if the dimension is not less than the order of the tensor
+     */
     public <S> Tensor<S> reduce(S identity, BiFunction<S, T, S> accumulator, BinaryOperator<S> combiner, int dimension) {
         if (dimension >= order()) {
             throw new IndexOutOfBoundsException("Specified dimension greater than order of tensor");
@@ -499,6 +652,16 @@ public class Tensor<T> {
         return new Tensor<>(reduced);
     }
 
+    /**
+     * Creates a new tensor which retains the elements where the mask is true and replaces those where it is false
+     * <p>
+     * Elements at indices which are not present in the mask are omitted from the new tensor
+     *
+     * @param mask        the mask, with the same dimensions as this tensor
+     * @param maskedValue the value with which to replace elements where the mask is false
+     * @return the masked tensor
+     * @throws IllegalArgumentException if the mask is null or its dimensions differ from those of this tensor
+     */
     public Tensor<T> mask(Tensor<Boolean> mask, T maskedValue) {
         return piecewise((element, o) -> ((Boolean.TRUE.equals(o)) ? element : maskedValue), mask);
     }
@@ -557,6 +720,16 @@ public class Tensor<T> {
         return new Tensor<>(extrudedMap);
     }
 
+    /**
+     * Extracts the sub-tensor between two indices, inclusive
+     * <p>
+     * The extracted elements are shifted so that the minimum index becomes the origin of the new tensor
+     *
+     * @param min the minimum index to extract
+     * @param max the maximum index to extract
+     * @return the extracted tensor, of the same order as this tensor
+     * @throws IllegalArgumentException if the orders of the indices differ, or if min is not bounded by max
+     */
     public Tensor<T> extract(Index min, Index max) {
         if (min.order() != max.order()) {
             throw new IllegalArgumentException("Min and max must have the same number of dimensions.");
@@ -576,6 +749,11 @@ public class Tensor<T> {
         return new Tensor<>(extractedMap);
     }
 
+    /**
+     * Checks if the tensor is of order 0, which includes empty tensors
+     *
+     * @return true if the tensor is of order 0, false otherwise
+     */
     public boolean isScalar() {
         return order() == 0;
     }
@@ -592,6 +770,11 @@ public class Tensor<T> {
         return new Scalar<>(map);
     }
 
+    /**
+     * Checks if the tensor is of order 1
+     *
+     * @return true if the tensor is of order 1, false otherwise
+     */
     public boolean isVector() {
         return order() == 1;
     }
@@ -612,6 +795,11 @@ public class Tensor<T> {
         }
     }
 
+    /**
+     * Checks if the tensor is of order 2
+     *
+     * @return true if the tensor is of order 2, false otherwise
+     */
     public boolean isMatrix() {
         return order() == 2;
     }
@@ -628,6 +816,11 @@ public class Tensor<T> {
         return new Matrix<>(map);
     }
 
+    /**
+     * Creates a copy of this tensor as a plain {@code Tensor}, without any more specific type such as {@code Matrix}
+     *
+     * @return the new tensor
+     */
     public Tensor<T> toTensor() {
         return new Tensor<>(map);
     }
@@ -707,6 +900,13 @@ public class Tensor<T> {
                 .toString();
     }
 
+    /**
+     * Converts tensor to a multi-line string representation
+     * <p>
+     * Elements are separated by tabs and rows by new lines, with non-present elements shown as {@code .}
+     *
+     * @return formatted string representation of tensor
+     */
     public String toFormattedString() {
         return toString("", "", "\t", "\n", ".", true);
     }
@@ -723,32 +923,53 @@ public class Tensor<T> {
         return map.hashCode();
     }
 
-    public static <T> TensorBuilder<T> builder() {
-        return new TensorBuilder<>();
-    }
-
     public static class TensorBuilder<T> {
         private final Tensor<T> tensor;
 
+        /**
+         * Constructs a new builder with no elements
+         */
         public TensorBuilder() {
             tensor = Tensor.empty();
         }
 
+        /**
+         * Adds an element at a given index, replacing any element already present
+         *
+         * @param index   the index at which to set the element
+         * @param element the value of the element
+         * @return this builder
+         * @throws IllegalArgumentException if the order of the index differs from that of the elements already added
+         */
         public TensorBuilder<T> add(Index index, T element) {
             tensor.set(element, index);
             return this;
         }
 
+        /**
+         * Adds all elements in the given map, replacing any elements already present at the same indices
+         * <p>
+         * Unlike {@link #add(Index, Object)}, the orders of the indices are not validated
+         *
+         * @param map the map of indices to elements
+         * @return this builder
+         */
         public TensorBuilder<T> add(Map<Index, T> map) {
             tensor.map.putAll(map);
             return this;
         }
 
+        /**
+         * Returns the constructed tensor
+         * <p>
+         * The same tensor instance is returned each time, so elements added to the builder afterwards also appear in the tensor
+         *
+         * @return the tensor
+         */
         public Tensor<T> build() {
             return tensor;
         }
     }
-
 
 
 }

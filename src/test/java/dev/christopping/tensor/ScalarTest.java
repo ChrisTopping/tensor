@@ -309,5 +309,33 @@ public class ScalarTest {
 
     }
 
+    @Nested
+    @DisplayName("equals()")
+    class Equals {
+
+        @Test
+        @DisplayName("Given equal values which are different instances: should return true")
+        void givenEqualValuesWhichAreDifferentInstances_ShouldReturnTrue() {
+            Scalar<String> first = Scalar.of(new String("abc"));
+            Scalar<String> second = Scalar.of(new String("abc"));
+            assertThat(first.equals(second)).isTrue();
+            assertThat(first.hashCode()).isEqualTo(second.hashCode());
+        }
+
+        @Test
+        @DisplayName("Given different values: should return false")
+        void givenDifferentValues_ShouldReturnFalse() {
+            assertThat(Scalar.of(1).equals(Scalar.of(2))).isFalse();
+        }
+
+        @Test
+        @DisplayName("Given null values: should only equal other null values")
+        void givenNullValues_ShouldOnlyEqualOtherNullValues() {
+            assertThat(Scalar.of(null).equals(Scalar.of(null))).isTrue();
+            assertThat(Scalar.of(null).equals(Scalar.of(1))).isFalse();
+            assertThat(Scalar.of(1).equals(Scalar.of(null))).isFalse();
+        }
+
+    }
 
 }

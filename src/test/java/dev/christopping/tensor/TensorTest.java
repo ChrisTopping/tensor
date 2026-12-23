@@ -1166,6 +1166,147 @@ class TensorTest {
     }
 
     @Nested
+    @DisplayName("sparseIndices()")
+    class SparseIndices {
+
+        @Test
+        @DisplayName("Given empty tensor: should return empty set")
+        void givenEmptyTensor_ShouldReturnEmptySet() {
+            assertThat(Tensor.empty().sparseIndices()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Given scalar: should return empty index")
+        void givenScalar_ShouldReturnEmptyIndex() {
+            assertThat(Scalar.of(1).sparseIndices()).containsExactly(Index.of(new long[0]));
+        }
+
+        @Test
+        @DisplayName("Given non-sparse tensor: should return all indices")
+        void givenNonSparseTensor_ShouldReturnAllIndices() {
+            Tensor<Integer> tensor = Tensor.of(INT_ARRAY_3D, Integer.class);
+            assertThat(tensor.sparseIndices()).containsExactlyInAnyOrderElementsOf(tensor.indices());
+        }
+
+        @Test
+        @DisplayName("Given sparse tensor: should return only populated indices")
+        void givenSparseTensor_ShouldReturnOnlyPopulatedIndices() {
+            Tensor<Integer> tensor = Tensor.<Integer>builder()
+                    .add(Index.of(0, 0), 1)
+                    .add(Index.of(2, 3), 2)
+                    .build();
+
+            assertThat(tensor.sparseIndices()).containsExactlyInAnyOrder(Index.of(0, 0), Index.of(2, 3));
+        }
+
+    }
+
+    @Nested
+    @DisplayName("sparseRays()")
+    class SparseRays {
+
+        @Test
+        @DisplayName("Given empty tensor: should return empty set")
+        void givenEmptyTensor_ShouldReturnEmptySet() {
+            assertThat(Tensor.empty().sparseRays()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Given single element: should return empty set")
+        void givenSingleElement_ShouldReturnEmptySet() {
+            Tensor<Integer> tensor = Tensor.<Integer>builder().add(Index.of(1, 1), 1).build();
+            assertThat(tensor.sparseRays()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Given two elements: should return single ray equal to original tensor")
+        void givenTwoElements_ShouldReturnSingleRayEqualToOriginalTensor() {
+            Tensor<Integer> tensor = Tensor.<Integer>builder()
+                    .add(Index.of(0, 0), 1)
+                    .add(Index.of(2, 3), 2)
+                    .build();
+
+            assertThat(tensor.sparseRays()).containsExactly(tensor);
+        }
+
+        @Test
+        @DisplayName("Given sparse tensor: should return each pair of populated elements once")
+        void givenSparseTensor_ShouldReturnEachPairOfPopulatedElementsOnce() {
+            Index first = Index.of(0, 0);
+            Index second = Index.of(2, 3);
+            Index third = Index.of(4, 1);
+            Tensor<String> tensor = Tensor.<String>builder()
+                    .add(first, "a")
+                    .add(second, "b")
+                    .add(third, "c")
+                    .build();
+
+            assertThat(tensor.sparseRays()).containsExactlyInAnyOrder(
+                    Tensor.<String>builder().add(first, "a").add(second, "b").build(),
+                    Tensor.<String>builder().add(first, "a").add(third, "c").build(),
+                    Tensor.<String>builder().add(second, "b").add(third, "c").build()
+            );
+        }
+
+        @Test
+        @DisplayName("Given equal element values: should return a ray for every pair of indices")
+        void givenEqualElementValues_ShouldReturnARayForEveryPairOfIndices() {
+            assertThat(Tensor.fill("#", 3, 3).sparseRays())
+                    .hasSize(36)
+                    .allSatisfy(ray -> assertThat(ray.elements()).containsExactly("#", "#"));
+        }
+
+    }
+
+    @Nested
+    @DisplayName("filter()")
+    class Filter {
+
+        @Test
+        @DisplayName("Given empty tensor: should return empty tensor")
+        void givenEmptyTensor_ShouldReturnEmptyTensor() {
+            assertThat(Tensor.empty().filter(value -> true)).isEqualTo(Tensor.empty());
+        }
+
+        @Test
+        @DisplayName("Given all elements match: should return equal tensor")
+        void givenAllElementsMatch_ShouldReturnEqualTensor() {
+            Tensor<Integer> tensor = Tensor.of(INT_ARRAY_3D, Integer.class);
+            assertThat(tensor.filter(value -> true)).isEqualTo(tensor);
+        }
+
+        @Test
+        @DisplayName("Given some elements match: should retain only matching elements at original indices")
+        void givenSomeElementsMatch_ShouldRetainOnlyMatchingElementsAtOriginalIndices() {
+            Tensor<Integer> tensor = Tensor.of(INT_ARRAY_2D, Integer.class);
+
+            Tensor<Integer> expected = Tensor.<Integer>builder()
+                    .add(Index.of(1, 0), 2)
+                    .add(Index.of(1, 1), 4)
+                    .add(Index.of(1, 2), 6)
+                    .build();
+
+            assertThat(tensor.filter(value -> value % 2 == 0)).isEqualTo(expected);
+        }
+
+        @Test
+        @DisplayName("Given no elements match: should return empty tensor")
+        void givenNoElementsMatch_ShouldReturnEmptyTensor() {
+            Tensor<Integer> tensor = Tensor.of(INT_ARRAY_2D, Integer.class);
+            assertThat(tensor.filter(value -> value > 100)).isEqualTo(Tensor.empty());
+        }
+
+        @Test
+        @DisplayName("Should not modify original tensor")
+        void shouldNotModifyOriginalTensor() {
+            Tensor<Integer> tensor = Tensor.of(INT_ARRAY_2D, Integer.class);
+            tensor.filter(value -> value > 100);
+            assertThat(tensor).isEqualTo(Tensor.of(INT_ARRAY_2D, Integer.class));
+        }
+
+    }
+
+    @Nested
     @DisplayName("flatten()")
     class Flatten {
 

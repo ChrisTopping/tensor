@@ -1221,28 +1221,28 @@ class IndexTest {
     }
 
     @Nested
-    @DisplayName("isZeroTensor()")
-    class IsZeroTensor {
+    @DisplayName("isZeroIndex()")
+    class IsZeroIndex {
 
         @Test
-        @DisplayName("Given tensor is empty: should return true")
-        void givenTensorIsEmpty_ShouldReturnTrue() {
+        @DisplayName("Given index is empty: should return true")
+        void givenIndexIsEmpty_ShouldReturnTrue() {
             Index index = Index.of();
-            assertThat(index.isZeroTensor()).isTrue();
+            assertThat(index.isZeroIndex()).isTrue();
         }
 
         @Test
-        @DisplayName("Given tensor has only zeros: should return true")
-        void givenTensorHasOnlyZeros_ShouldReturnTrue() {
+        @DisplayName("Given index has only zeros: should return true")
+        void givenIndexHasOnlyZeros_ShouldReturnTrue() {
             Index index = Index.of(0, 0, 0, 0, 0);
-            assertThat(index.isZeroTensor()).isTrue();
+            assertThat(index.isZeroIndex()).isTrue();
         }
 
         @Test
-        @DisplayName("Given tensor has some non-zero values: should return false ")
-        void givenTensorHasSomeNon_zeroValues_ShouldReturnFalse() {
+        @DisplayName("Given index has some non-zero values: should return false")
+        void givenIndexHasSomeNon_zeroValues_ShouldReturnFalse() {
             Index index = Index.of(0, 0, 0, 1, 0);
-            assertThat(index.isZeroTensor()).isFalse();
+            assertThat(index.isZeroIndex()).isFalse();
         }
 
     }

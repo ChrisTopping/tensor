@@ -1,9 +1,11 @@
 package dev.christopping.tensor;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 public class Scalar<T> extends Tensor<T> {
 
@@ -15,6 +17,13 @@ public class Scalar<T> extends Tensor<T> {
         super(map);
     }
 
+    /**
+     * Creates a new {@code Scalar} containing a single value
+     *
+     * @param element the value
+     * @param <T>     the type of the value
+     * @return The new scalar
+     */
     public static <T> Scalar<T> of(T element) {
         Scalar<T> scalar = new Scalar<>();
         scalar.set(element);
@@ -34,6 +43,11 @@ public class Scalar<T> extends Tensor<T> {
     @Override
     public Scalar<T> transpose() {
         return new Scalar<T>(map);
+    }
+
+    @Override
+    public Scalar<T> filter(Predicate<T> predicate) {
+        return super.filter(predicate).toScalar();
     }
 
     @Override
@@ -87,6 +101,6 @@ public class Scalar<T> extends Tensor<T> {
         if (o == null || getClass() != o.getClass()) return false;
         Scalar<?> scalar = (Scalar<?>) o;
 
-        return scalar.get() == get();
+        return Objects.equals(scalar.get(), get());
     }
 }

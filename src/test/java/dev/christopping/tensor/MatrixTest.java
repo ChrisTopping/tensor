@@ -2,14 +2,48 @@ package dev.christopping.tensor;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static dev.christopping.tensor.TensorAssertions.assertMatrix;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MatrixTest {
 
     @DisplayName("of(List<List<T>> nestedList)")
     @Nested
     class OfNestedList {
+
+    }
+
+    @Nested
+    @DisplayName("transpose()")
+    class Transpose {
+
+        private final Integer[][] values = {{1, 2, 3}, {4, 5, 6}};
+
+        @Test
+        @DisplayName("Given non-square matrix: should swap rows and columns")
+        void givenNonSquareMatrix_ShouldSwapRowsAndColumns() {
+            Matrix<Integer> result = Matrix.of(values).transpose();
+            assertMatrix(result, "[[1,4][2,5][3,6]]");
+            assertThat(result.width()).isEqualTo(2);
+            assertThat(result.height()).isEqualTo(3);
+        }
+
+        @Test
+        @DisplayName("Given sparse matrix: should keep elements missing at transposed indices")
+        void givenSparseMatrix_ShouldKeepElementsMissingAtTransposedIndices() {
+            Matrix<Integer> matrix = Matrix.of(values);
+            matrix.remove(Index.of(1, 0));
+            assertMatrix(matrix.transpose(), "[[1,4][ ,5][3,6]]");
+        }
+
+        @Test
+        @DisplayName("Given matrix is transposed twice: should equal original matrix")
+        void givenMatrixIsTransposedTwice_ShouldEqualOriginalMatrix() {
+            Matrix<Integer> matrix = Matrix.of(values);
+            assertThat(matrix.transpose().transpose()).isEqualTo(matrix);
+        }
 
     }
 

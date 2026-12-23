@@ -229,24 +229,42 @@ class VectorTest {
         }
 
         @Test
-        @DisplayName("Given non-sparse vector: should pop end of vector")
-        void givenNon_emptyVector_ShouldPush() {
+        @DisplayName("Given non-sparse vector: should remove first element and move remaining elements down")
+        void givenNonSparseVector_ShouldRemoveFirstElementAndMoveRemainingElementsDown() {
             Vector<Integer> vector = Vector.of(1, 2, 3, 10, 20, 30);
             Integer result = vector.shift();
             assertThat(result).isEqualTo(1);
-            assertVector(vector, "[ ,2,3,10,20,30]");
+            assertVector(vector, "[2,3,10,20,30]");
+            assertThat(vector.size()).isEqualTo(5);
         }
 
         @Test
-        @DisplayName("Given sparse vector: should pop end of vector")
-        void givenSparseVector_ShouldPopEndOfVector() {
+        @DisplayName("Given single element: should leave vector empty")
+        void givenSingleElement_ShouldLeaveVectorEmpty() {
+            Vector<Integer> vector = Vector.of(List.of(1));
+            assertThat(vector.shift()).isEqualTo(1);
+            assertThat(vector.isEmpty()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Given unshifted element: should restore original vector")
+        void givenUnshiftedElement_ShouldRestoreOriginalVector() {
+            Vector<Integer> vector = Vector.of(1, 2, 3);
+            vector.unshift(100);
+            assertThat(vector.shift()).isEqualTo(100);
+            assertVector(vector, "[1,2,3]");
+        }
+
+        @Test
+        @DisplayName("Given sparse vector: should remove first present element and move remaining elements down")
+        void givenSparseVector_ShouldRemoveFirstPresentElementAndMoveRemainingElementsDown() {
             Vector<Integer> vector = Vector.of(1, 2, 3, 10, 20, 30);
             vector.remove(Index.of(0));
             vector.remove(Index.of(2));
             vector.remove(Index.of(4));
             Integer result = vector.shift();
             assertThat(result).isEqualTo(2);
-            assertVector(vector, "[ , , ,10, ,30]");
+            assertVector(vector, "[ , ,10, ,30]");
         }
 
     }

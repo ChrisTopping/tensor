@@ -52,12 +52,26 @@ public record Index(long[] coordinates) implements Comparable<Index> {
         return of(coordinatesArray);
     }
 
+    /**
+     * Creates a new index of the given order with every coordinate set to the same value
+     *
+     * @param theOrder the number of dimensions
+     * @param value    the value of every coordinate
+     * @return the new index
+     * @throws IndexOutOfBoundsException if the value is negative
+     */
     public static Index fill(int theOrder, int value) {
         int[] zeros = new int[theOrder];
         Arrays.fill(zeros, value);
         return Index.of(zeros);
     }
 
+    /**
+     * Creates a new index of the given order with every coordinate set to zero
+     *
+     * @param order the number of dimensions
+     * @return the new index
+     */
     public static Index zeros(int order) {
         return fill(order, 0);
     }
@@ -124,14 +138,19 @@ public record Index(long[] coordinates) implements Comparable<Index> {
 
     /**
      * Checks if this index is a zero index.
-     * A zero index is defined as an index where all elements are zero.
+     * A zero index is defined as an index where all coordinates are zero.
      *
-     * @return {@code true} if all components of the tensor are zero, {@code false} otherwise.
+     * @return {@code true} if all coordinates of the index are zero or the index is empty, {@code false} otherwise.
      */
-    public boolean isZeroTensor() {
+    public boolean isZeroIndex() {
         return Arrays.stream(coordinates).allMatch(value -> value == 0);
     }
 
+    /**
+     * Checks if all coordinates of the index are equal, i.e. whether it lies on the main diagonal
+     *
+     * @return true if all coordinates are equal or the index is empty, false otherwise
+     */
     public boolean isIdentityIndex() {
         if (order() == 0) {
             return true;
@@ -345,6 +364,13 @@ public record Index(long[] coordinates) implements Comparable<Index> {
         return Index.of(newCoordinates);
     }
 
+    /**
+     * Creates a new index by adding the coordinates of another index to the coordinates of this index
+     *
+     * @param other the index to add
+     * @return the new index
+     * @throws IllegalArgumentException if the other index is null or has a different order
+     */
     public Index add(Index other) {
         assertSimilar(other);
         long[] newCoordinates = IntStream.range(0, order())
@@ -353,6 +379,14 @@ public record Index(long[] coordinates) implements Comparable<Index> {
         return Index.of(newCoordinates);
     }
 
+    /**
+     * Creates a new index by subtracting the coordinates of another index from the coordinates of this index
+     *
+     * @param other the index to subtract
+     * @return the new index
+     * @throws IllegalArgumentException  if the other index is null or has a different order
+     * @throws IndexOutOfBoundsException if any resulting coordinate is negative
+     */
     public Index subtract(Index other) {
         assertSimilar(other);
         long[] newCoordinates = IntStream.range(0, order())
@@ -467,6 +501,14 @@ public record Index(long[] coordinates) implements Comparable<Index> {
                 .orElse(0);
     }
 
+    /**
+     * Checks if every coordinate of the index lies between the corresponding coordinates of the given bounds, inclusive
+     *
+     * @param min the lower bound
+     * @param max the upper bound
+     * @return true if the index is within the bounds, false if it is not or if the orders of the indices differ
+     * @throws NullPointerException if either bound is null
+     */
     public boolean isWithinBounds(Index min, Index max) {
         Objects.requireNonNull(min, "Minimum index cannot be null");
         Objects.requireNonNull(max, "Maximum index cannot be null");
@@ -489,10 +531,26 @@ public record Index(long[] coordinates) implements Comparable<Index> {
         return true;
     }
 
+    /**
+     * Checks if every coordinate of the index is less than or equal to the corresponding coordinate of the given upper bound
+     *
+     * @param max the upper bound
+     * @return true if the index is within the bound, false if it is not or if the orders of the indices differ
+     * @throws NullPointerException if the bound is null
+     */
     public boolean isWithinBounds(Index max) {
         return isWithinBounds(Index.zeros(order()), max);
     }
 
+    /**
+     * Compares two indices by their coordinates, from the highest dimension to the lowest
+     * <p>
+     * Sorting therefore places indices in an order where the first dimension varies fastest, e.g. row by row for a matrix
+     *
+     * @param other the index to compare to
+     * @return a negative number, zero, or a positive number if this index is before, equal to, or after the other index
+     * @throws IllegalArgumentException if the other index is null or has a different order
+     */
     @Override
     public int compareTo(Index other) {
         assertSimilar(other);
